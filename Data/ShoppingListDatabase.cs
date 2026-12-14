@@ -1,60 +1,52 @@
-using SQLite;
 using FilipNathanLab7.Models;
 
 namespace FilipNathanLab7.Data;
 
 public class ShoppingListDatabase
 {
-    SQLiteAsyncConnection? database;
+    readonly IRestService restService;
 
-    // Creează conexiunea și tabelul la prima utilizare.
-    async Task<SQLiteAsyncConnection> GetConnectionAsync()
+    public ShoppingListDatabase(IRestService service)
     {
-        if (database is not null)
-            return database;
-
-        database = new SQLiteAsyncConnection(Constants.DatabasePath, Constants.Flags);
-        await database.CreateTableAsync<ShopList>();
-        return database;
+        restService = service;
     }
 
-    public async Task<List<ShopList>> GetShopListsAsync()
+    public Task<List<ShopList>> GetShopListsAsync()
     {
-        var db = await GetConnectionAsync();
-        return await db.Table<ShopList>()
-            .OrderByDescending(s => s.Date)
-            .ToListAsync();
+        return restService.RefreshDataAsync();
     }
 
     public async Task<ShopList?> GetShopListAsync(int id)
     {
-        var db = await GetConnectionAsync();
-        return await db.Table<ShopList>()
-            .Where(s => s.ID == id)
-            .FirstOrDefaultAsync();
+        var items = await restService.RefreshDataAsync();
+        return items.FirstOrDefault(s => s.ID == id);
     }
 
-    public async Task<int> SaveShopListAsync(ShopList slist)
+    public Task SaveShopListAsync(ShopList slist)
     {
-        var db = await GetConnectionAsync();
-        return slist.ID != 0
-            ? await db.UpdateAsync(slist)
-            : await db.InsertAsync(slist);
+        return restService.SaveShopListAsync(slist, slist.ID == 0);
     }
 
-    public async Task<int> DeleteShopListAsync(ShopList slist)
+    public Task SaveShopListAsync(ShopList slist, bool isNewItem)
     {
-        var db = await GetConnectionAsync();
-        return await db.DeleteAsync(slist);
+        return restService.SaveShopListAsync(slist, isNewItem);
     }
 
-        public async Task<List<ShopList>> SearchShopListsAsync(string text)
+    public Task DeleteShopListAsync(ShopList slist)
     {
-        var db = await GetConnectionAsync();
-        return await db.Table<ShopList>()
-            .Where(s => s.Description.Contains(text))
+        return restService.DeleteShopListAsync(slist.ID);
+    }
+
+    public async Task<List<ShopList>> SearchShopListsAsync(string text)
+    {
+        var items = await restService.RefreshDataAsync();
+        if (string.IsNullOrWhiteSpace(text))
+            return items;
+
+        return items
+            .Where(s => s.Description != null &&
+                        s.Description.Contains(text, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(s => s.Date)
-            .ToListAsync();
+            .ToList();
     }
-
 }

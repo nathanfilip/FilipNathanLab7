@@ -14,4 +14,8 @@ public static class Constants
 
     public static string DatabasePath =>
         Path.Combine(FileSystem.AppDataDirectory, DatabaseFilename);
+
+    public static string RestUrl = DeviceInfo.Platform == DevicePlatform.Android
+        ? "http://10.0.2.2:5155/api/ShopLists/{0}"
+        : "http://localhost:5155/api/ShopLists/{0}";
 }
